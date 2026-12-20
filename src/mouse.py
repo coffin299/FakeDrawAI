@@ -156,4 +156,10 @@ class MouseController:
         # 0 以下なら待たない
         if seconds <= 0:
             return
+        # Windows の sleep は短い待ちが粗いので、2ms 未満はビジーループする
+        if seconds < 0.002:
+            end = time.perf_counter() + seconds
+            while time.perf_counter() < end:
+                pass
+            return
         time.sleep(seconds)

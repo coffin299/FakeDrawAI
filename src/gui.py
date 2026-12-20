@@ -114,7 +114,14 @@ class FakeDrawApp:
         self.th2 = self._add_scale(left, "Canny 閾値 2", 1, 255, 120)
         self.min_len = self._add_scale(left, "最短パス長", 2, 40, 8)
         self.simplify = self._add_scale(left, "簡略化", 0, 8, 1.2, 0.1)
-        self.speed = self._add_scale(left, "描画速度", 1, 20, 12)
+        self.speed = self._add_scale(
+            left,
+            "描画速度",
+            1,
+            100,
+            20,
+            refresh_preview=False,
+        )
 
         self.status_label = tk.Label(
             left,
@@ -165,10 +172,13 @@ class FakeDrawApp:
         maximum: float,
         initial: float,
         resolution: float = 1.0,
+        refresh_preview: bool = True,
     ) -> tk.DoubleVar:
         """ラベル付きスライダーを追加する。"""
         tk.Label(parent, text=label, bg=BG, fg=FG, anchor="w").pack(fill="x")
         var = tk.DoubleVar(value=initial)
+        # 速度変更ではプレビューを再計算しない
+        command = (lambda _value: self.refresh_preview()) if refresh_preview else None
         scale = tk.Scale(
             parent,
             from_=minimum,
@@ -176,7 +186,7 @@ class FakeDrawApp:
             resolution=resolution,
             orient="horizontal",
             variable=var,
-            command=lambda _value: self.refresh_preview(),
+            command=command,
             bg=BG,
             fg=FG,
             highlightthickness=0,
@@ -260,8 +270,11 @@ class FakeDrawApp:
 
     def _delay_from_speed(self) -> float:
         """速度スライダーを点間隔秒へ変換する。"""
-        speed = max(1.0, float(self.speed.get()))
-        # 速度 20 でほぼ待ちなし、速度 1 で少し遅くする
+        speed = min(100.0, max(1.0, float(self.speed.get())))
+        # 最高速では待ちを入れない
+        if speed >= 100.0:
+            return 0.0
+        # 速度 1 で約 12ms、速度が上がるほど待ちを短くする
         return 0.012 / speed
 
     def start_or_pause(self) -> None:

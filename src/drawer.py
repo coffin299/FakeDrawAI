@@ -134,7 +134,9 @@ class DrawController:
             if not self._wait_if_paused() or self._stop.is_set():
                 return False
             self.mouse.move_to(x, y)
-            self.mouse.pause(delay)
+            # 待ちが 0 のときは最高速で次の点へ進む
+            if delay > 0:
+                self.mouse.pause(delay)
             if x == x1 and y == y1:
                 break
             err2 = err * 2
