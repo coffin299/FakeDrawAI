@@ -6,6 +6,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from src.lineart import extract_line_map, line_model_ready, skeletonize, trace_skeleton
+
 # プロジェクト直下の顔検出モデル
 MODEL_PATH = (
     Path(__file__).resolve().parent.parent
@@ -38,6 +40,7 @@ class EdgeParams:
     min_step: float = 1.5
     face_enhance: bool = True
     anime_mode: bool = True
+    use_line_model: bool = True
 
 
 def _as_bgr(image: np.ndarray) -> np.ndarray:
@@ -529,23 +532,44 @@ def _contour_in_faces(
     return False
 
 
-def extract_contours(
-    image: np.ndarray,
-    params: EdgeParams,
-) -> list[np.ndarray]:
-    """二値マップから描画用の折れ線リストを作る。"""
-    # 淵マップと顔枠を作る
+def _raw_paths(image: np.ndarray, params: EdgeParams) -> tuple[list[np.ndarray], list]:
+    """描画用の生パスと顔枠を返す。"""
+    faces: list[tuple[int, int, int, int]] = []
+    # 線画モデルが使えるときは中心線を辿る
+    if params.use_line_model and params.do_edge and line_model_ready(params.anime_mode):
+        binary = extract_line_map(image, params.anime_mode, params.threshold2)
+        if binary is not None:
+            if params.face_enhance:
+                detect_gray = _to_gray(image, False)
+                faces, _details = detect_faces_and_details(
+                    image,
+                    detect_gray,
+                    anime_mode=params.anime_mode,
+                )
+            skeleton = skeletonize(binary)
+            return trace_skeleton(skeleton), faces
+    # 従来の淵検出
     binary, faces = to_binary_map(image, params)
-    # 輪郭を全部拾う
     found, _ = cv2.findContours(
         binary,
         cv2.RETR_LIST,
         cv2.CHAIN_APPROX_NONE,
     )
+    raw_paths = [item.reshape(-1, 2) for item in found]
+    return raw_paths, faces
+
+
+def extract_contours(
+    image: np.ndarray,
+    params: EdgeParams,
+) -> list[np.ndarray]:
+    """二値マップから描画用の折れ線リストを作る。"""
+    # 生パスと顔枠を取る
+    raw_paths, faces = _raw_paths(image, params)
     contours: list[np.ndarray] = []
     # 各輪郭を簡略化して短いものを捨てる
-    for raw in found:
-        # (N, 1, 2) を (N, 2) にする
+    for raw in raw_paths:
+        # 点列を (N, 2) として扱う
         points = raw.reshape(-1, 2)
         # 短すぎる輪郭はノイズとして捨てる
         if len(points) < 2:
@@ -555,7 +579,11 @@ def extract_contours(
         min_length = float(params.min_path_length)
         simplify = float(params.simplify)
         min_step = float(params.min_step)
-        if in_face:
+        if params.use_line_model:
+            min_length = max(2.0, min_length * 0.35)
+            simplify = max(0.2, simplify * 0.45)
+            min_step = max(1.0, min_step * 0.65)
+        elif in_face:
             min_length = max(3.0, min_length * 0.45)
             simplify = max(0.4, simplify * 0.55)
             min_step = max(1.0, min_step * 0.7)

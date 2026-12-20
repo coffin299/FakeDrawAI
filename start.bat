@@ -49,6 +49,22 @@ if not exist "models\face_detection_yunet_2026may.onnx" (
     )
 )
 
+if not exist "models\informative_drawings_anime_fp32.onnx" (
+    echo Anime line model is missing. Downloading...
+    "%VENV_PY%" -c "from pathlib import Path; import urllib.request; Path('models').mkdir(exist_ok=True); urllib.request.urlretrieve('https://huggingface.co/hironow/informative-drawings-anime-ONNX/resolve/main/onnx/anime_fp32.onnx', 'models/informative_drawings_anime_fp32.onnx')"
+    if errorlevel 1 (
+        echo Failed to download the anime line model. Falling back to edge detection.
+    )
+)
+
+if not exist "models\informative_drawings_contour_fp32.onnx" (
+    echo Contour line model is missing. Downloading...
+    "%VENV_PY%" -c "from pathlib import Path; import urllib.request; Path('models').mkdir(exist_ok=True); urllib.request.urlretrieve('https://huggingface.co/ipsilondev/informative-drawings-onnx/resolve/main/contour_fp32.onnx', 'models/informative_drawings_contour_fp32.onnx')"
+    if errorlevel 1 (
+        echo Failed to download the contour line model. Falling back to edge detection.
+    )
+)
+
 if not exist "models\anime_face_detect_v1.4_n.onnx" (
     echo Anime face detection model is missing. Downloading...
     "%VENV_PY%" -c "from pathlib import Path; import urllib.request; Path('models').mkdir(exist_ok=True); urllib.request.urlretrieve('https://huggingface.co/deepghs/anime_face_detection/resolve/main/face_detect_v1.4_n/model.onnx', 'models/anime_face_detect_v1.4_n.onnx')"

@@ -123,6 +123,19 @@ class FakeDrawApp:
             activeforeground=FG,
         ).pack(anchor="w")
 
+        self.line_model_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(
+            left,
+            text="線画モデル",
+            variable=self.line_model_var,
+            command=self.refresh_preview,
+            bg=BG,
+            fg=FG,
+            selectcolor=ACCENT,
+            activebackground=BG,
+            activeforeground=FG,
+        ).pack(anchor="w")
+
         self.direct_var = tk.BooleanVar(value=False)
         tk.Checkbutton(
             left,
@@ -139,7 +152,7 @@ class FakeDrawApp:
         self.th1 = self._add_scale(left, "Canny 閾値 1", 1, 255, 30)
         self.th2 = self._add_scale(left, "Canny 閾値 2", 1, 255, 120)
         self.min_len = self._add_scale(left, "最短パス長", 2, 40, 8)
-        self.simplify = self._add_scale(left, "簡略化", 0, 8, 1.2, 0.1)
+        self.simplify = self._add_scale(left, "簡略化", 0, 8, 0.6, 0.1)
         self.speed = self._add_scale(
             left,
             "描画速度",
@@ -234,6 +247,7 @@ class FakeDrawApp:
             simplify=float(self.simplify.get()),
             face_enhance=bool(self.face_var.get()),
             anime_mode=bool(self.anime_var.get()),
+            use_line_model=bool(self.line_model_var.get()),
         )
 
     def _apply_direct(self) -> None:
