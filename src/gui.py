@@ -31,8 +31,8 @@ class FakeDrawApp:
         self.root = tk.Tk()
         self.root.title("FakeDrawAI")
         self.root.configure(bg=BG)
-        self.root.geometry("980x720")
-        self.root.minsize(860, 640)
+        self.root.geometry("980x820")
+        self.root.minsize(860, 740)
         # 画像と範囲
         self.image: np.ndarray | None = None
         self.region: Rect | None = None
@@ -97,6 +97,32 @@ class FakeDrawApp:
             activeforeground=FG,
         ).pack(anchor="w")
 
+        self.face_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(
+            left,
+            text="顔強調",
+            variable=self.face_var,
+            command=self.refresh_preview,
+            bg=BG,
+            fg=FG,
+            selectcolor=ACCENT,
+            activebackground=BG,
+            activeforeground=FG,
+        ).pack(anchor="w")
+
+        self.anime_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(
+            left,
+            text="アニメ向け",
+            variable=self.anime_var,
+            command=self.refresh_preview,
+            bg=BG,
+            fg=FG,
+            selectcolor=ACCENT,
+            activebackground=BG,
+            activeforeground=FG,
+        ).pack(anchor="w")
+
         self.direct_var = tk.BooleanVar(value=False)
         tk.Checkbutton(
             left,
@@ -139,6 +165,8 @@ class FakeDrawApp:
         self.progress_label.pack(anchor="w")
         self.point_label = tk.Label(left, text="点数: 0", bg=BG, fg=FG)
         self.point_label.pack(anchor="w", pady=(4, 0))
+        self.face_label = tk.Label(left, text="顔: 0", bg=BG, fg=FG)
+        self.face_label.pack(anchor="w")
 
         tk.Label(
             right,
@@ -204,6 +232,8 @@ class FakeDrawApp:
             threshold2=int(self.th2.get()),
             min_path_length=int(self.min_len.get()),
             simplify=float(self.simplify.get()),
+            face_enhance=bool(self.face_var.get()),
+            anime_mode=bool(self.anime_var.get()),
         )
 
     def _apply_direct(self) -> None:
@@ -261,12 +291,16 @@ class FakeDrawApp:
         # 画像が無ければ何もしない
         if self.image is None:
             return
-        preview, point_count = render_preview(self.image, self.current_params())
+        preview, point_count, face_count = render_preview(
+            self.image,
+            self.current_params(),
+        )
         rgb = preview[:, :, ::-1]
         pil_image = Image.fromarray(rgb)
         self.preview_photo = ImageTk.PhotoImage(pil_image)
         self.preview_label.configure(image=self.preview_photo)
         self.point_label.configure(text=f"点数: {point_count}")
+        self.face_label.configure(text=f"顔: {face_count}")
 
     def _delay_from_speed(self) -> float:
         """速度スライダーを点間隔秒へ変換する。"""
