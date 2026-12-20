@@ -31,8 +31,8 @@ class FakeDrawApp:
         self.root = tk.Tk()
         self.root.title("FakeDrawAI")
         self.root.configure(bg=BG)
-        self.root.geometry("980x820")
-        self.root.minsize(860, 740)
+        self.root.geometry("980x900")
+        self.root.minsize(860, 800)
         # 画像と範囲
         self.image: np.ndarray | None = None
         self.region: Rect | None = None
@@ -137,6 +137,32 @@ class FakeDrawApp:
             activeforeground=FG,
         ).pack(anchor="w")
 
+        self.fill_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(
+            left,
+            text="塗りつぶし",
+            variable=self.fill_var,
+            command=self.refresh_preview,
+            bg=BG,
+            fg=FG,
+            selectcolor=ACCENT,
+            activebackground=BG,
+            activeforeground=FG,
+        ).pack(anchor="w")
+
+        self.fill_bg_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(
+            left,
+            text="背景以外を塗る",
+            variable=self.fill_bg_var,
+            command=self.refresh_preview,
+            bg=BG,
+            fg=FG,
+            selectcolor=ACCENT,
+            activebackground=BG,
+            activeforeground=FG,
+        ).pack(anchor="w")
+
         self.direct_var = tk.BooleanVar(value=False)
         tk.Checkbutton(
             left,
@@ -154,6 +180,8 @@ class FakeDrawApp:
         self.th2 = self._add_scale(left, "Canny 閾値 2", 1, 255, 120)
         self.min_len = self._add_scale(left, "最短パス長", 2, 40, 8)
         self.simplify = self._add_scale(left, "簡略化", 0, 8, 0.6, 0.1)
+        self.fill_level = self._add_scale(left, "塗りつぶしの濃さ", 16, 220, 96)
+        self.fill_spacing = self._add_scale(left, "塗りの間隔", 2, 12, 4)
         self.speed = self._add_scale(
             left,
             "描画速度",
@@ -249,6 +277,10 @@ class FakeDrawApp:
             face_enhance=bool(self.face_var.get()),
             anime_mode=bool(self.anime_var.get()),
             use_line_model=bool(self.line_model_var.get()),
+            do_fill=bool(self.fill_var.get()),
+            fill_spacing=int(self.fill_spacing.get()),
+            fill_level=int(self.fill_level.get()),
+            fill_background=bool(self.fill_bg_var.get()),
         )
 
     def _apply_direct(self) -> None:
@@ -349,9 +381,9 @@ class FakeDrawApp:
         except ValueError as extra:
             self.status_label.configure(text=str(extra))
             return
-        # 輪郭が空
+        # 線も塗りも無い
         if not contours:
-            self.status_label.configure(text="描画できる淵が見つかりません")
+            self.status_label.configure(text="描画できる線や塗りが見つかりません")
             return
         self.progress["value"] = 0
         self.drawer.start(contours, self._delay_from_speed())

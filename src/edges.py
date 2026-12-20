@@ -6,7 +6,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from src.fill import extract_fill_strokes
 from src.lineart import extract_line_map, line_model_ready, skeletonize, trace_skeleton
+from src.strokes import refine_strokes
 
 # プロジェクト直下の顔検出モデル
 MODEL_PATH = (
@@ -41,6 +43,10 @@ class EdgeParams:
     face_enhance: bool = True
     anime_mode: bool = True
     use_line_model: bool = True
+    do_fill: bool = False
+    fill_spacing: int = 4
+    fill_level: int = 96
+    fill_background: bool = False
 
 
 def _as_bgr(image: np.ndarray) -> np.ndarray:
@@ -609,6 +615,9 @@ def extract_contours(
         if len(points) < 2:
             continue
         contours.append(points.astype(np.int32))
+    # 線画モデル利用時は断片をつないで滑らかにする
+    if params.use_line_model:
+        contours = refine_strokes(contours)
     # 近い輪郭から描く順へ並べ替える
     return sort_contours_nearest(contours)
 
@@ -672,6 +681,7 @@ def render_preview(
     resized = resize_for_target(image, preview_w, preview_h)
     # プレビュー解像度で輪郭を取る
     contours = extract_contours(resized, params)
+    fill_strokes = extract_fill_strokes(resized, params)
     faces: list[tuple[int, int, int, int]] = []
     # 強調時は検出した顔枠をプレビューへ出す
     if params.face_enhance:
@@ -684,6 +694,17 @@ def render_preview(
     # 黒背景へ白線を描く
     canvas = np.zeros((preview_h, preview_w, 3), dtype=np.uint8)
     point_count = 0
+    # 塗りは灰色、線は白で出す
+    for stroke in fill_strokes:
+        point_count += len(stroke)
+        cv2.polylines(
+            canvas,
+            [stroke.reshape(-1, 1, 2)],
+            False,
+            (140, 140, 140),
+            1,
+            cv2.LINE_AA,
+        )
     for contour in contours:
         point_count += len(contour)
         cv2.polylines(

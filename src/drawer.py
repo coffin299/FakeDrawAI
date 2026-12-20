@@ -7,6 +7,7 @@ from collections.abc import Callable
 import numpy as np
 
 from src.edges import EdgeParams, extract_contours, resize_for_target
+from src.fill import extract_fill_strokes
 from src.geometry import FitResult, Rect, fit_inside
 from src.mouse import MouseController
 
@@ -45,10 +46,11 @@ class DrawController:
         fitted = fit_inside(src_w, src_h, region)
         # 描画先サイズへリサイズしてから輪郭化する
         resized = resize_for_target(image, fitted.width, fitted.height)
+        # 先に塗ってから線を描く
+        local_fills = extract_fill_strokes(resized, params)
         local_contours = extract_contours(resized, params)
         screen_contours: list[np.ndarray] = []
-        # 画像座標を画面座標へずらす
-        for contour in local_contours:
+        for contour in local_fills + local_contours:
             shifted = contour.copy()
             shifted[:, 0] += fitted.left
             shifted[:, 1] += fitted.top
