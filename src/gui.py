@@ -60,6 +60,7 @@ class FakeDrawApp:
         self._add_button(left, "クリップボードから読込", self.load_clipboard)
         self._add_button(left, "ファイルから読込", self.load_file)
         self._add_button(left, "描画範囲をドラッグ指定", self.select_region)
+        self._add_button(left, "描画をキャンセル", self.abort_drawing)
 
         self.region_label = tk.Label(
             left,
@@ -164,7 +165,7 @@ class FakeDrawApp:
 
         self.status_label = tk.Label(
             left,
-            text="待機中  |  開始: Scroll Lock  |  中断: Esc",
+            text="待機中  |  開始: Scroll Lock  |  中断: Esc / キャンセル",
             bg=BG,
             fg=FG,
             wraplength=280,
@@ -356,9 +357,12 @@ class FakeDrawApp:
         self.drawer.start(contours, self._delay_from_speed())
 
     def abort_drawing(self) -> None:
-        """Esc で描画を中断する。"""
-        if self.drawer.running:
-            self.drawer.abort()
+        """描画をキャンセルする。"""
+        # 描画中でなければ案内だけ出す
+        if not self.drawer.running:
+            self.status_label.configure(text="描画は実行されていません")
+            return
+        self.drawer.abort()
 
     def _bind_hotkeys(self) -> None:
         """グローバルホットキーを登録する。"""
